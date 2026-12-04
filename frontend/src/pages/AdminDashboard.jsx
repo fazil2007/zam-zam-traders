@@ -432,6 +432,19 @@ function AdminDashboard() {
 
             <span>Open section →</span>
           </Link>
+          <Link
+            to="/admin/quotations"
+            className="admin-action-card"
+          >
+            <h3>📄 Manage Quotations</h3>
+
+            <p>
+            View customer quotation requests, approve or reject
+            quotations, and add admin notes.
+            </p>
+
+            <span>Open section →</span>
+          </Link>
 
           <Link
             to="/admin/analytics"

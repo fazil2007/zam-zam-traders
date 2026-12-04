@@ -12,6 +12,7 @@ const orderRoutes = require("./routes/orders");
 const inventoryRoutes = require("./routes/inventory");
 const analyticsRoutes = require("./routes/analytics");
 const authRoutes = require("./routes/auth");
+const quotationRoutes = require("./routes/quotations");
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/quotations", quotationRoutes);
 
 // Handle unknown routes
 app.use((req, res) => {
