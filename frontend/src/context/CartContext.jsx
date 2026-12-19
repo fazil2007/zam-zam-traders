@@ -1,13 +1,27 @@
-import {
-  createContext,
-  useContext,
-  useState,
-} from "react";
+import { useState, useEffect } from "react";
+import { CartContext } from "./useCart";
 
-const CartContext = createContext();
+const cartKey = (item) => `${item.id}:${item.variant_id ?? "base"}`;
 
 export function CartProvider({ children }) {
-  const [cartItems, setCartItems] = useState([]);
+  const [cartItems, setCartItems] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("zamzam_cart") || "[]");
+      return Array.isArray(saved) ? saved.filter((item) => item && item.id && Number.isSafeInteger(Number(item.quantity))
+        && Number(item.quantity) > 0 && Number.isFinite(Number(item.price)))
+        .map(item => ({ ...item, quantity: Number(item.quantity) })) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("zamzam_cart", JSON.stringify(cartItems));
+    } catch (error) {
+      console.warn("Unable to persist cart:", error);
+    }
+  }, [cartItems]);
 
   // Add a product while checking available stock
   const addToCart = (product, quantity = 1) => {
@@ -40,9 +54,8 @@ export function CartProvider({ children }) {
       };
     }
 
-    const existingItem = cartItems.find(
-      (item) => item.id === product.id
-    );
+    const identity = cartKey(product);
+    const existingItem = cartItems.find((item) => cartKey(item) === identity);
 
     const currentQuantity = existingItem
       ? existingItem.quantity
@@ -56,13 +69,11 @@ export function CartProvider({ children }) {
     }
 
     setCartItems((currentItems) => {
-      const currentItem = currentItems.find(
-        (item) => item.id === product.id
-      );
+      const currentItem = currentItems.find((item) => cartKey(item) === identity);
 
       if (currentItem) {
         return currentItems.map((item) =>
-          item.id === product.id
+          cartKey(item) === identity
             ? {
                 ...item,
                 ...product,
@@ -88,7 +99,7 @@ export function CartProvider({ children }) {
   };
 
   // Update quantity without exceeding available stock
-  const updateQuantity = (productId, quantity) => {
+  const updateQuantity = (itemKey, quantity) => {
     const validQuantity = Math.floor(Number(quantity));
 
     if (!Number.isSafeInteger(validQuantity) || validQuantity < 1) {
@@ -98,9 +109,7 @@ export function CartProvider({ children }) {
       };
     }
 
-    const existingItem = cartItems.find(
-      (item) => item.id === productId
-    );
+    const existingItem = cartItems.find((item) => cartKey(item) === String(itemKey));
 
     if (!existingItem) {
       return {
@@ -134,7 +143,7 @@ export function CartProvider({ children }) {
 
     setCartItems((currentItems) =>
       currentItems.map((item) =>
-        item.id === productId
+        cartKey(item) === String(itemKey)
           ? { ...item, quantity: validQuantity }
           : item
       )
@@ -147,10 +156,8 @@ export function CartProvider({ children }) {
   };
 
   // Remove a product from the cart
-  const removeFromCart = (productId) => {
-    setCartItems((currentItems) =>
-      currentItems.filter((item) => item.id !== productId)
-    );
+  const removeFromCart = (itemKey) => {
+    setCartItems((currentItems) => currentItems.filter((item) => cartKey(item) !== String(itemKey)));
   };
 
   // Empty the cart
@@ -186,8 +193,4 @@ export function CartProvider({ children }) {
       {children}
     </CartContext.Provider>
   );
-}
-
-export function useCart() {
-  return useContext(CartContext);
 }

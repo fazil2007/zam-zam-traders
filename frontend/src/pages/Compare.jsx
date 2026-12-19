@@ -1,0 +1,10 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { COMPARE_KEY, readProductList, writeProductList } from "../utils/productLists";
+import "./ProductTools.css";
+export default function Compare() {
+ const [items,setItems]=useState(readProductList(COMPARE_KEY));
+ useEffect(()=>{const sync=()=>setItems(readProductList(COMPARE_KEY));window.addEventListener("zamzam-product-lists-updated",sync);window.addEventListener("storage",sync);return()=>{window.removeEventListener("zamzam-product-lists-updated",sync);window.removeEventListener("storage",sync)}},[]);
+ const remove=id=>writeProductList(COMPARE_KEY,items.filter(p=>Number(p.product_id)!==Number(id)));
+ return <main className="v16-tools-page"><header><span>MAKE A CONFIDENT CHOICE</span><h1>Compare products</h1><p>Review product details side by side before choosing.</p></header>{items.length?<><div className="v16-tools-summary">{items.length} of 4 comparison slots used<button onClick={()=>writeProductList(COMPARE_KEY,[])}>Clear comparison</button></div><div className="v16-compare-grid">{items.map(p=><article className="v16-compare-card" key={p.product_id}><button className="v16-remove" onClick={()=>remove(p.product_id)}>Remove ×</button>{p.image_url?<img src={p.image_url} alt={p.product_name}/>:<div className="v16-compare-placeholder">Image coming soon</div>}<span>{p.brand||"Zam Zam Traders"}</span><h2>{p.product_name}</h2><strong>₹{Number(p.price||0).toLocaleString("en-IN")} <small>/ {p.unit||"unit"}</small></strong><dl><dt>Category</dt><dd>{p.category_name||"—"}</dd><dt>Availability</dt><dd>{p.stock_quantity==null?"Confirm with shop":Number(p.stock_quantity)>0?"In stock":"Out of stock"}</dd><dt>Description</dt><dd>{p.description||"Contact us for specifications and product details."}</dd></dl><Link to={`/products/${p.product_id}`}>View product →</Link></article>)}</div></>:<section className="v16-empty"><div>⇄</div><h2>No products to compare</h2><p>Add up to four products from the catalogue to compare their details.</p><Link to="/products">Browse catalogue</Link></section>}</main>;
+}

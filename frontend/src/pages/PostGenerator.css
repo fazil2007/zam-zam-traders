@@ -1,0 +1,239 @@
+/* =====================================
+   ZAM ZAM TRADERS - POST GENERATOR
+===================================== */
+
+.post-generator {
+  max-width: 1200px;
+  margin: 40px auto;
+  padding: 25px;
+  color: #222;
+}
+
+/* Back Button */
+
+.post-back-link {
+  display: inline-block;
+  color: #987321;
+  text-decoration: none;
+  font-weight: 600;
+  margin-bottom: 22px;
+}
+
+.post-back-link:hover {
+  color: #17130d;
+}
+
+/* Header */
+
+.post-generator-header {
+  background: linear-gradient(135deg, #17130d, #302515);
+  color: white;
+  padding: 35px;
+  border-radius: 16px;
+  border: 1px solid #c9a44c;
+  margin-bottom: 30px;
+}
+
+.post-generator-header h1 {
+  color: #e7c76e;
+  font-size: 30px;
+  margin-bottom: 12px;
+}
+
+.post-generator-header p {
+  color: #eee;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* Main Layout */
+
+.post-generator-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 25px;
+  align-items: start;
+}
+
+/* Form and Preview Cards */
+
+.post-form-card,
+.post-preview-card {
+  background: #fff;
+  border: 1px solid #e4d8b7;
+  border-radius: 15px;
+  padding: 28px;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.05);
+}
+
+.post-form-card h2,
+.post-preview-card h2 {
+  color: #987321;
+  font-size: 22px;
+  margin-bottom: 25px;
+}
+
+/* Form Fields */
+
+.post-form-card label {
+  display: block;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
+  margin-top: 17px;
+}
+
+.post-form-card input,
+.post-form-card select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #d8d0bd;
+  border-radius: 8px;
+  background: #fff;
+  color: #222;
+  font-size: 14px;
+  outline: none;
+}
+
+.post-form-card input:focus,
+.post-form-card select:focus {
+  border-color: #b18a35;
+  box-shadow: 0 0 0 3px rgba(177, 138, 53, 0.12);
+}
+
+/* Generate Button */
+
+.post-generate-button {
+  width: 100%;
+  margin-top: 25px;
+  padding: 14px;
+  background: linear-gradient(135deg, #e8ca75, #a77b20);
+  color: #17130d;
+  border: 1px solid #b18a35;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.post-generate-button:hover {
+  background: #17130d;
+  color: #e8ca75;
+}
+
+/* Empty Preview */
+
+.post-empty-preview {
+  min-height: 350px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 20px;
+}
+
+.post-empty-preview span {
+  font-size: 55px;
+  margin-bottom: 15px;
+}
+
+.post-empty-preview h3 {
+  color: #987321;
+  margin-bottom: 10px;
+}
+
+.post-empty-preview p {
+  color: #687386;
+  line-height: 1.6;
+}
+
+/* Caption Output */
+
+.post-caption-output {
+  width: 100%;
+  min-height: 350px;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid #e4d8b7;
+  border-radius: 9px;
+  resize: vertical;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #333;
+  background: #fffdf8;
+}
+
+/* Copy Button */
+
+.post-copy-button {
+  width: 100%;
+  margin-top: 15px;
+  padding: 13px;
+  background: #17130d;
+  color: #e8ca75;
+  border: 1px solid #b18a35;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.post-copy-button:hover {
+  background: #a77b20;
+  color: white;
+}
+
+/* Mobile Responsive */
+
+@media (max-width: 800px) {
+  .post-generator-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .post-generator {
+    padding: 16px;
+    margin: 20px auto;
+  }
+
+  .post-generator-header {
+    padding: 25px;
+  }
+
+  .post-generator-header h1 {
+    font-size: 25px;
+  }
+
+  .post-form-card,
+  .post-preview-card {
+    padding: 20px;
+  }
+}
+/* Poster preview */
+.poster-canvas-preview {
+  width: 100%;
+  margin-top: 20px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid #e4d8b7;
+  background: #f5f0e5;
+}
+
+.poster-canvas-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.post-upload-preview {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+  margin-top: 15px;
+  border-radius: 10px;
+  border: 1px solid #e4d8b7;
+}

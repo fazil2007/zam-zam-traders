@@ -1,476 +1,201 @@
-import { useCallback, useEffect, useState } from "react";
+import { useInitialLoad } from "../services/useInitialLoad";
+import { formatReportDate } from "../utils/reports";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from "recharts";
 
 const API_URL = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api`;
 
+const quickActions = [
+  { title: "Edit products", detail: "Update prices, collections and descriptions", to: "/admin/manage-products", icon: "✎", tone: "green" },
+  { title: "Variant inventory", detail: "Manage stock by size and model", to: "/admin/variant-inventory", icon: "▤", tone: "sand" },
+  { title: "Social posts", detail: "Prepare promotional materials", to: "/admin/social-ai", icon: "↗", tone: "blue" },
+  { title: "Manage customers", detail: "View customer records and purchase history", to: "/admin/customers", icon: "♙", tone: "sand" },
+  { title: "Payment tracking", detail: "Record receipts and review outstanding balances", to: "/admin/payments", icon: "₹", tone: "green" },
+  { title: "Financial reports", detail: "Review sales, collections and receivables", to: "/admin/reports", icon: "▥", tone: "gold" },
+  { title: "Add a product", detail: "List a new building material", to: "/admin/products", icon: "＋", tone: "gold" },
+  { title: "Product gallery & variants", detail: "Manage images, sizes and models", to: "/admin/product-media", icon: "▧", tone: "green" },
+  { title: "Manage inventory", detail: "Review quantities and reorder levels", to: "/admin/inventory", icon: "▤", tone: "green" },
+  { title: "Process orders", detail: "Review and update customer orders", to: "/admin/orders", icon: "↗", tone: "blue" },
+  { title: "View quotations", detail: "Respond to customer enquiries", to: "/admin/quotations", icon: "▧", tone: "sand" },
+  { title: "Create GST invoice", detail: "Prepare and print customer tax invoices", to: "/admin/billing", icon: "₹", tone: "gold" },
+];
+
+function currency(value) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return "—";
+  return `₹${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function number(value) {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount.toLocaleString("en-IN") : "—";
+}
+
 function AdminDashboard() {
   const navigate = useNavigate();
-
   const [summary, setSummary] = useState(null);
-  const [productCount, setProductCount] = useState(null);
+  const [productCount, setProductCount] = useState(0);
   const [lowStock, setLowStock] = useState([]);
-
+  const [dailySales, setDailySales] = useState([]);
+  const [topProducts, setTopProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState(null);
 
-  // Handle expired authentication
-  const handleUnauthorized = useCallback(() => {
-    sessionStorage.removeItem("adminToken");
-    sessionStorage.removeItem("adminUser");
-
-    navigate("/admin/login", { replace: true });
-  }, [navigate]);
-
-  // Load dashboard data
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async (signal) => {
     const token = sessionStorage.getItem("adminToken");
-
     if (!token) {
-      handleUnauthorized();
+      sessionStorage.removeItem("adminUser");
+      navigate("/admin/login", { replace: true });
       return;
     }
 
+    const headers = { Authorization: `Bearer ${token}` };
+    const endpoints = ["summary", "low-stock", "product-count", "daily-sales", "top-products"];
+
     try {
-      setLoading(true);
-      setError("");
+      const responses = await Promise.all(
+        endpoints.map((endpoint) => fetch(`${API_URL}/analytics/${endpoint}`, { signal, headers }))
+      );
 
-      const headers = {
-        Authorization: `Bearer ${token}`,
-      };
-
-      // Fetch all dashboard data together
-      const [
-        summaryResponse,
-        stockResponse,
-        productCountResponse,
-      ] = await Promise.all([
-        fetch(`${API_URL}/analytics/summary`, { headers }),
-        fetch(`${API_URL}/analytics/low-stock`, { headers }),
-        fetch(`${API_URL}/analytics/product-count`, { headers }),
-      ]);
-
-      // Handle expired authentication
-      if (
-        summaryResponse.status === 401 ||
-        stockResponse.status === 401 ||
-        productCountResponse.status === 401
-      ) {
-        handleUnauthorized();
+      if (responses.some((response) => response.status === 401)) {
+        sessionStorage.removeItem("adminToken");
+        sessionStorage.removeItem("adminUser");
+        navigate("/admin/login", { replace: true });
         return;
       }
 
-      // Parse responses
-      const summaryData = await summaryResponse.json();
-      const stockData = await stockResponse.json();
-      const productCountData =
-        await productCountResponse.json();
+      const payloads = await Promise.all(responses.map(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || "Some dashboard information could not be loaded.");
+        return data;
+      }));
 
-      // Validate responses
-      if (!summaryResponse.ok) {
-        throw new Error(
-          summaryData.message ||
-            "Unable to load business summary."
-        );
+      if (!Array.isArray(payloads[1]) || !Array.isArray(payloads[3]) || !Array.isArray(payloads[4])) {
+        throw new Error("The analytics service returned an unexpected response.");
       }
 
-      if (!stockResponse.ok) {
-        throw new Error(
-          stockData.message ||
-            "Unable to load inventory alerts."
-        );
-      }
-
-      if (!productCountResponse.ok) {
-        throw new Error(
-          productCountData.message ||
-            "Unable to load product count."
-        );
-      }
-
-      // Validate response formats
-      if (
-        !summaryData ||
-        typeof summaryData !== "object" ||
-        Array.isArray(summaryData)
-      ) {
-        throw new Error("Invalid business summary response.");
-      }
-
-      if (!Array.isArray(stockData)) {
-        throw new Error("Invalid inventory alerts response.");
-      }
-
-      const count = Number(productCountData.total_products);
-
-      if (!Number.isSafeInteger(count) || count < 0) {
-        throw new Error("Invalid product count response.");
-      }
-
-      setSummary(summaryData);
-      setProductCount(count);
-      setLowStock(stockData);
+      setSummary(payloads[0]);
+      setLowStock(payloads[1]);
+      setProductCount(Number(payloads[2]?.total_products) || 0);
+      setDailySales(payloads[3]);
+      setTopProducts(payloads[4].slice(0, 5));
+      setLastUpdated(new Date());
     } catch (err) {
+      if (signal?.aborted) return;
       console.error("Dashboard loading error:", err);
-
-      setError(
-        err.message ||
-          "Unable to load dashboard data. Please try again."
-      );
+      setError(err.message || "Unable to load dashboard data. Please try again.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [handleUnauthorized]);
+  }, [navigate]);
 
-  useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+  useInitialLoad(loadDashboard);
 
-  // Format currency
-  function formatCurrency(value) {
-    const amount = Number(value);
+  const chartData = useMemo(() => dailySales.map((item) => ({
+    ...item,
+    label: formatReportDate(item.sales_date),
+    total_sales: Number(item.total_sales) || 0,
+  })), [dailySales]);
 
-    if (!Number.isFinite(amount)) {
-      return "—";
-    }
-
-    return `₹${amount.toLocaleString("en-IN", {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    })}`;
-  }
-
-  // Format numbers
-  function formatNumber(value) {
-    const number = Number(value);
-
-    if (!Number.isFinite(number)) {
-      return "—";
-    }
-
-    return number.toLocaleString("en-IN");
-  }
-
-  // Values returned by backend/routes/analytics.js
-  const totalProducts = productCount;
-
-  const totalOrders =
-    summary?.total_orders != null
-      ? summary.total_orders
-      : null;
-
-  const totalSales =
-    summary?.total_order_value != null
-      ? summary.total_order_value
-      : null;
-
-  const pendingOrders =
-    summary?.pending_orders != null
-      ? summary.pending_orders
-      : null;
+  const stats = [
+    { label: "Total products", value: number(productCount), note: "Products in your catalogue", icon: "▦", className: "products" },
+    { label: "Orders received", value: number(summary?.total_orders), note: "Excluding cancelled orders", icon: "▣", className: "orders" },
+    { label: "Total order value", value: currency(summary?.total_order_value), note: "Value of non-cancelled orders", icon: "₹", className: "revenue" },
+    { label: "Pending orders", value: number(summary?.pending_orders), note: "Awaiting further action", icon: "◷", className: "pending" },
+  ];
 
   return (
-    <main className="admin-dashboard">
-      {/* Dashboard header */}
-      <section className="admin-header">
-        <div>
-          <p className="admin-dashboard-eyebrow">
-            BUSINESS MANAGEMENT
-          </p>
-
-          <h1>Zam Zam Traders</h1>
-
-          <p className="admin-dashboard-subtitle">
-            Your shop operations, inventory, and orders in one place.
-          </p>
+    <main className="admin-dashboard zz-admin-dashboard">
+      <section className="zz-admin-welcome">
+        <div className="zz-admin-welcome-copy">
+          <span className="zz-admin-kicker">ZAM ZAM TRADERS · BUSINESS OVERVIEW</span>
+          <h1>Your business,<br /><em>at a glance.</em></h1>
+          <p>Keep track of orders, stock and sales from one calm, clear workspace.</p>
+          <div className="zz-admin-welcome-actions">
+            <button type="button" className="zz-admin-secondary" onClick={() => {
+              sessionStorage.removeItem("adminToken");
+              sessionStorage.removeItem("adminUser");
+              navigate("/admin/login", { replace: true });
+            }}>Sign out</button>
+            <Link to="/admin/orders" className="zz-admin-primary">View orders <span>↗</span></Link>
+            <Link to="/admin/analytics" className="zz-admin-secondary">Explore analytics</Link>
+          </div>
         </div>
-
-        <Link
-          to="/admin/analytics"
-          className="admin-dashboard-cta"
-        >
-          View Analytics →
-        </Link>
-      </section>
-
-      {/* Error message */}
-      {error && (
-        <div
-          className="manage-products-error"
-          role="alert"
-        >
-          <p>{error}</p>
-
-          <button
-            type="button"
-            className="manage-refresh-button"
-            onClick={loadDashboard}
-            disabled={loading}
-          >
-            Try Again
-          </button>
-        </div>
-      )}
-
-      {/* Business overview */}
-      <section className="admin-dashboard-section">
-        <div className="admin-dashboard-section-heading">
-          <div>
-            <h2>Business Overview</h2>
-            <p>Your latest available business figures.</p>
-          </div>
-
-          <button
-            type="button"
-            className="manage-refresh-button"
-            onClick={loadDashboard}
-            disabled={loading}
-          >
-            {loading ? "Loading..." : "Refresh"}
-          </button>
-        </div>
-
-        <div className="admin-stats">
-          {/* Total products */}
-          <div className="admin-stat-card">
-            <span className="admin-dashboard-stat-icon">
-              📦
-            </span>
-
-            <h3>Total Products</h3>
-
-            <p>
-              {loading
-                ? "..."
-                : formatNumber(totalProducts)}
-            </p>
-          </div>
-
-          {/* Total orders */}
-          <div className="admin-stat-card">
-            <span className="admin-dashboard-stat-icon">
-              🛒
-            </span>
-
-            <h3>Total Orders</h3>
-
-            <p>
-              {loading
-                ? "..."
-                : formatNumber(totalOrders)}
-            </p>
-
-            <small>Non-cancelled orders</small>
-          </div>
-
-          {/* Total order value */}
-          <div className="admin-stat-card">
-            <span className="admin-dashboard-stat-icon">
-              💰
-            </span>
-
-            <h3>Order Value</h3>
-
-            <p>
-              {loading
-                ? "..."
-                : formatCurrency(totalSales)}
-            </p>
-
-            <small>Non-cancelled orders</small>
-          </div>
-
-          {/* Pending orders */}
-          <div className="admin-stat-card">
-            <span className="admin-dashboard-stat-icon">
-              ⏳
-            </span>
-
-            <h3>Pending Orders</h3>
-
-            <p>
-              {loading
-                ? "..."
-                : formatNumber(pendingOrders)}
-            </p>
-
-            <small>Awaiting further action</small>
-          </div>
+        <div className="zz-admin-welcome-art" aria-hidden="true">
+          <div className="zz-admin-art-orbit orbit-one" />
+          <div className="zz-admin-art-orbit orbit-two" />
+          <div className="zz-admin-art-stamp"><strong>ZZ</strong><span>TRADERS</span></div>
+          <div className="zz-admin-art-caption"><span>BUILT ON TRUST</span><strong>Strong<br />foundations.</strong></div>
+          <span className="zz-admin-art-index">01 / CONTROL CENTRE</span>
         </div>
       </section>
 
-      {/* Inventory alerts */}
-      <section className="admin-dashboard-section">
-        <div className="admin-dashboard-section-heading">
-          <div>
-            <h2>Inventory Alerts</h2>
-
-            <p>
-              Products that may need restocking.
-            </p>
-          </div>
-
-          <Link
-            to="/admin/inventory"
-            className="admin-dashboard-text-link"
-          >
-            Manage Inventory →
-          </Link>
+      <div className="zz-admin-section-bar">
+        <div><span className="zz-admin-kicker">LIVE BUSINESS SNAPSHOT</span><h2>All-time overview</h2></div>
+        <div className="zz-admin-refresh-wrap">
+          {lastUpdated && <span>Updated {lastUpdated.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>}
+          <button type="button" onClick={() => { setLoading(true); setError(""); loadDashboard(); }} disabled={loading} className="zz-admin-refresh">{loading ? "Refreshing…" : "↻ Refresh"}</button>
         </div>
+      </div>
 
-        {loading ? (
-          <div className="admin-dashboard-panel">
-            Loading inventory alerts...
-          </div>
-        ) : lowStock.length === 0 ? (
-          <div className="admin-dashboard-panel admin-dashboard-success">
-            <span>✓</span>
+      {error && <div className="zz-admin-error" role="alert"><span>{error}</span><button type="button" onClick={() => { setLoading(true); setError(""); loadDashboard(); }}>Try again</button></div>}
 
-            <div>
-              <strong>
-                No low-stock products reported
-              </strong>
-
-              <p>
-                All reported products are above their reorder
-                levels. Check inventory for current quantities.
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="admin-dashboard-panel">
-            <div className="admin-dashboard-alert-heading">
-              ⚠️ {lowStock.length} product(s) need attention
-            </div>
-
-            <div className="admin-dashboard-low-stock-list">
-              {lowStock.slice(0, 5).map((item) => (
-                <div
-                  className="admin-dashboard-low-stock-item"
-                  key={item.product_id}
-                >
-                  <div>
-                    <strong>
-                      {item.product_name}
-                    </strong>
-
-                    <p>
-                      {item.brand || "Standard"}
-                      {item.unit ? ` · ${item.unit}` : ""}
-                    </p>
-                  </div>
-
-                  <span className="inventory-status-low">
-                    Stock: {formatNumber(item.quantity)}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <Link
-              to="/admin/inventory"
-              className="admin-dashboard-text-link"
-            >
-              View all inventory →
-            </Link>
-          </div>
-        )}
+      <section className="zz-admin-stat-grid" aria-label="Business statistics">
+        {stats.map((stat) => (
+          <article className={`zz-admin-stat-card ${stat.className}`} key={stat.label}>
+            <div className="zz-admin-stat-top"><span>{stat.label}</span><b>{stat.icon}</b></div>
+            <strong>{loading ? "—" : stat.value}</strong>
+            <small>{stat.note}</small>
+          </article>
+        ))}
       </section>
 
-      {/* Management links */}
-      <section className="admin-actions">
-        <h2>Shop Management</h2>
+      <section className="zz-admin-main-grid">
+        <article className="zz-admin-panel zz-admin-sales-panel">
+          <div className="zz-admin-panel-heading"><div><span className="zz-admin-kicker">RECENT PERFORMANCE</span><h2>Sales activity</h2><p>Daily order value over the last seven days</p></div><Link to="/admin/analytics">Full report ↗</Link></div>
+          {loading ? <div className="zz-admin-empty">Loading sales activity…</div> : chartData.length ? (
+            <div className="zz-admin-chart"><ResponsiveContainer width="100%" height={260}><AreaChart data={chartData} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
+              <defs><linearGradient id="zzSalesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#b99a60" stopOpacity={0.28} /><stop offset="95%" stopColor="#b99a60" stopOpacity={0.015} /></linearGradient></defs>
+              <CartesianGrid stroke="#edf0e9" strokeDasharray="3 5" vertical={false} />
+              <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "#89938a", fontSize: 11 }} dy={10} />
+              <YAxis axisLine={false} tickLine={false} width={58} tick={{ fill: "#89938a", fontSize: 10 }} tickFormatter={(value) => value >= 1000 ? `₹${Math.round(value / 1000)}k` : `₹${value}`} />
+              <Tooltip formatter={(value) => [currency(value), "Order value"]} contentStyle={{ border: "1px solid #e8ebe3", borderRadius: 10, boxShadow: "0 10px 30px rgba(28,48,35,.1)" }} />
+              <Area type="monotone" dataKey="total_sales" stroke="#285b43" strokeWidth={2.5} fill="url(#zzSalesFill)" activeDot={{ r: 5, fill: "#c5a66a", stroke: "#fff", strokeWidth: 2 }} />
+            </AreaChart></ResponsiveContainer></div>
+          ) : <div className="zz-admin-empty">No sales activity is available for this period yet.</div>}
+        </article>
 
-        <div className="admin-action-list">
-          <Link
-            to="/admin/products"
-            className="admin-action-card"
-          >
-            <h3>📦 Manage Products</h3>
-
-            <p>
-              Add products, brands, sizes, and prices.
-            </p>
-
-            <span>Open section →</span>
-          </Link>
-
-          <Link
-            to="/admin/manage-products"
-            className="admin-action-card"
-          >
-            <h3>✏️ Edit Products</h3>
-
-            <p>
-              Update existing product details and prices.
-            </p>
-
-            <span>Open section →</span>
-          </Link>
-
-          <Link
-            to="/admin/inventory"
-            className="admin-action-card"
-          >
-            <h3>📊 Manage Inventory</h3>
-
-            <p>
-              Track stock quantities and reorder levels.
-            </p>
-
-            <span>Open section →</span>
-          </Link>
-
-          <Link
-            to="/admin/orders"
-            className="admin-action-card"
-          >
-            <h3>🛒 Manage Orders</h3>
-
-            <p>
-              View customer orders and update their status.
-            </p>
-
-            <span>Open section →</span>
-          </Link>
-          <Link
-            to="/admin/quotations"
-            className="admin-action-card"
-          >
-            <h3>📄 Manage Quotations</h3>
-
-            <p>
-            View customer quotation requests, approve or reject
-            quotations, and add admin notes.
-            </p>
-
-            <span>Open section →</span>
-          </Link>
-
-          <Link
-            to="/admin/analytics"
-            className="admin-action-card"
-          >
-            <h3>📈 Sales Analytics</h3>
-
-            <p>
-              Explore sales charts, popular products,
-              and low-stock items.
-            </p>
-
-            <span>Open section →</span>
-          </Link>
-        </div>
+        <article className="zz-admin-panel zz-admin-stock-panel">
+          <div className="zz-admin-panel-heading"><div><span className="zz-admin-kicker">STOCK HEALTH</span><h2>Needs attention</h2><p>Products at or below reorder level</p></div><Link to="/admin/inventory">Inventory ↗</Link><Link to="/admin/variant-inventory">Variant stock ↗</Link></div>
+          {loading ? <div className="zz-admin-empty">Checking stock levels…</div> : lowStock.length === 0 ? (
+            <div className="zz-admin-stock-clear"><span>✓</span><strong>All clear</strong><p>No low-stock products were reported by inventory.</p></div>
+          ) : <>
+            <div className="zz-admin-stock-count"><strong>{lowStock.length}</strong><span>items need a stock review</span></div>
+            <div className="zz-admin-stock-list">{lowStock.slice(0, 5).map((item) => <div className="zz-admin-stock-row" key={item.product_id}><div><strong>{item.product_name}</strong><small>{item.brand || "Standard"}{item.unit ? ` · ${item.unit}` : ""}</small></div><span>{number(item.quantity)} left</span></div>)}</div>
+            <Link to="/admin/inventory" className="zz-admin-panel-link">Review inventory →</Link>
+          </>}
+        </article>
       </section>
 
-      {/* Footer notice */}
-      <section className="admin-notice">
-        <h3>Welcome to your shop management system!</h3>
-
-        <p>
-          Manage your products, monitor stock, process customer
-          orders, and understand your business performance from
-          one dashboard.
-        </p>
+      <section className="zz-admin-bottom-grid">
+        <article className="zz-admin-panel zz-admin-products-panel">
+          <div className="zz-admin-panel-heading"><div><span className="zz-admin-kicker">PRODUCT PERFORMANCE</span><h2>Best sellers</h2><p>Ranked by quantity sold</p></div><Link to="/admin/analytics">View all ↗</Link></div>
+          {loading ? <div className="zz-admin-empty">Loading product performance…</div> : topProducts.length ? <div className="zz-admin-best-list">{topProducts.map((product, index) => <div className="zz-admin-best-row" key={`${product.product_id}:${product.unit}`}><span className="zz-admin-rank">{String(index + 1).padStart(2, "0")}</span><div className="zz-admin-best-name"><strong>{product.product_name}</strong><small>{product.brand || "Zam Zam Traders"}</small></div><div className="zz-admin-best-value"><strong>{number(product.total_quantity_sold)}</strong><small>units sold</small></div></div>)}</div> : <div className="zz-admin-empty">No product sales have been recorded yet.</div>}
+        </article>
+        <article className="zz-admin-panel zz-admin-actions-panel">
+          <div className="zz-admin-panel-heading"><div><span className="zz-admin-kicker">WORKSPACE</span><h2>Quick actions</h2><p>Jump straight into daily tasks</p></div></div>
+          <div className="zz-admin-quick-actions">{quickActions.map((action) => <Link to={action.to} className="zz-admin-quick-action" key={action.title}><span className={`zz-admin-action-icon ${action.tone}`}>{action.icon}</span><span><strong>{action.title}</strong><small>{action.detail}</small></span><b>→</b></Link>)}</div>
+        </article>
       </section>
     </main>
   );

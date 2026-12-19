@@ -68,7 +68,13 @@ function Quotation() {
           ? data
           : data?.products || [];
 
-        setProducts(productList);
+        setProducts(productList.filter(p => Number(p.is_available) === 1).flatMap(product => {
+          if (!product.variants?.length) return [{ ...product, optionId: String(product.product_id) }];
+          return product.variants.filter(v => Number(v.is_available) === 1).map(v => ({
+            ...product, optionId: `${product.product_id}:${v.variant_id}`, variant_id: v.variant_id,
+            product_name: `${product.product_name} · ${v.variant_value}`, price: v.price, unit: v.unit,
+          }));
+        }));
       } catch (err) {
         console.error("Error loading products:", err);
         setError("Unable to load products. Please try again.");
@@ -85,7 +91,7 @@ function Quotation() {
       .map((item) => {
         const product = products.find(
           (entry) =>
-            String(entry.product_id) === String(item.productId)
+            String(entry.optionId) === String(item.productId)
         );
 
         if (!product) return null;
@@ -122,7 +128,7 @@ function Quotation() {
       (product) =>
         !items.some(
           (item) =>
-            String(item.productId) === String(product.product_id)
+            String(item.productId) === String(product.optionId)
         )
     );
 
@@ -134,7 +140,7 @@ function Quotation() {
     setItems((previous) => [
       ...previous,
       {
-        productId: availableProduct.product_id,
+        productId: availableProduct.optionId,
         quantity: 1,
       },
     ]);
@@ -220,6 +226,7 @@ function Quotation() {
             customer_address: customer.address.trim(),
             items: selectedProducts.map((product) => ({
               product_id: product.product_id,
+              variant_id: product.variant_id ?? null,
               quantity: product.quantity,
             })),
           }),
@@ -438,7 +445,7 @@ function Quotation() {
                     {items.map((item, index) => {
                       const product = products.find(
                         (entry) =>
-                          String(entry.product_id) ===
+                          String(entry.optionId) ===
                           String(item.productId)
                       );
 
@@ -470,13 +477,13 @@ function Quotation() {
                                   (selectedItem, selectedIndex) =>
                                     selectedIndex !== index &&
                                     String(selectedItem.productId) ===
-                                      String(option.product_id)
+                                      String(option.optionId)
                                 );
 
                                 return (
                                   <option
-                                    key={option.product_id}
-                                    value={option.product_id}
+                                    key={option.optionId}
+                                    value={option.optionId}
                                     disabled={alreadySelected}
                                   >
                                     {option.product_name}
@@ -622,7 +629,7 @@ function Quotation() {
                     </tr>
                   ) : (
                     selectedProducts.map((product, index) => (
-                      <tr key={product.product_id}>
+                      <tr key={product.optionId}>
                         <td>{index + 1}</td>
                         <td>{product.product_name}</td>
                         <td>{product.brand || "—"}</td>

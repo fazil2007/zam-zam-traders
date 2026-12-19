@@ -1,210 +1,145 @@
-import { useEffect, useState } from "react";
+import { catalogueItem } from "../utils/catalogue";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-
 import CategoryCard from "../components/CategoryCard";
 import ProductCard from "../components/ProductCard";
-
 import { getProducts } from "../services/productService";
 import { getCategories } from "../services/categoryService";
 
 function Home() {
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
-
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [loadingProducts, setLoadingProducts] = useState(true);
-
   const [categoryError, setCategoryError] = useState("");
   const [productError, setProductError] = useState("");
+  const shopMapLink = "https://maps.app.goo.gl/HqFMfbuJNuQAJffV8";
 
-  const shopMapLink =
-    "https://maps.app.goo.gl/HqFMfbuJNuQAJffV8";
-
-  // Fetch categories and products
   useEffect(() => {
-    async function fetchCategories() {
+    let active = true;
+
+    async function loadCategories() {
       try {
         const data = await getCategories();
-
-        if (!Array.isArray(data)) {
-          throw new Error("Invalid categories response");
-        }
-
-        setCategories(data);
+        if (!Array.isArray(data)) throw new Error("Invalid categories response");
+        if (active) setCategories(data);
       } catch (error) {
         console.error("Error fetching categories:", error);
-        setCategoryError("Unable to load categories.");
+        if (active) setCategoryError("Unable to load categories right now. Please try again shortly.");
       } finally {
-        setLoadingCategories(false);
+        if (active) setLoadingCategories(false);
       }
     }
 
-    async function fetchProducts() {
+    async function loadProducts() {
       try {
         const data = await getProducts();
-
-        if (!Array.isArray(data)) {
-          throw new Error("Invalid products response");
-        }
-
-        setProducts(data);
+        if (!Array.isArray(data)) throw new Error("Invalid products response");
+        if (active) setProducts(data.map(product => catalogueItem(product)));
       } catch (error) {
         console.error("Error fetching products:", error);
-        setProductError("Unable to load featured products.");
+        if (active) setProductError("Unable to load featured products right now. Please browse the full catalogue.");
       } finally {
-        setLoadingProducts(false);
+        if (active) setLoadingProducts(false);
       }
     }
 
-    fetchCategories();
-    fetchProducts();
+    loadCategories();
+    loadProducts();
+    return () => { active = false; };
   }, []);
 
-  const featuredProducts = products.slice(0, 4);
+  const featuredProducts = useMemo(() => products.slice(0, 4), [products]);
+  const availableProducts = products.filter((product) => Number(product.stock_quantity) > 0).length;
 
   return (
-    <main>
-      {/* Hero Section */}
-      <section className="hero">
-        <h1>Welcome to Zam Zam Traders</h1>
-
-        <p>
-          Quality Building Materials at the Right Price
-        </p>
-
-        <Link to="/products" className="shop-button">
-          Shop Now
-        </Link>
-      </section>
-
-      {/* Categories Section */}
-      <section className="categories-section">
-        <h2>Our Categories</h2>
-
-        {loadingCategories ? (
-          <p>Loading categories...</p>
-        ) : categoryError ? (
-          <p role="alert">{categoryError}</p>
-        ) : categories.length === 0 ? (
-          <p>No categories available yet.</p>
-        ) : (
-          <div className="category-container">
-            {categories.map((category) => (
-              <CategoryCard
-                key={category.category_id}
-                category={category}
-              />
-            ))}
+    <main className="storefront home-v10">
+      <section className="hero home-hero-v10">
+        <div className="hero-copy home-hero-copy-v10">
+          <span className="eyebrow"><i /> YOUR TRUSTED BUILDING MATERIALS PARTNER</span>
+          <p className="hero-overline">FROM FOUNDATION TO FINISHING</p>
+          <h1>Build with confidence.<br /><em>Build with Zam Zam.</em></h1>
+          <p className="hero-description-v10">
+            The materials your project needs, with dependable service from a team that cares.
+            Explore our range or request a quotation for your next build.
+          </p>
+          <div className="hero-actions">
+            <Link to="/products" className="shop-button">Explore products <span>↗</span></Link>
+            <Link to="/quotation" className="hero-secondary-link">Request a quotation <span>→</span></Link>
           </div>
-        )}
-      </section>
-
-      {/* Featured Products Section */}
-      <section className="products-section">
-        <h2>Featured Products</h2>
-
-        {loadingProducts ? (
-          <p>Loading products...</p>
-        ) : productError ? (
-          <p role="alert">{productError}</p>
-        ) : featuredProducts.length === 0 ? (
-          <p>No products available yet.</p>
-        ) : (
-          <div className="product-container">
-            {featuredProducts.map((product) => (
-              <ProductCard
-                key={product.product_id}
-                product={{
-                  id: product.product_id,
-                  name: product.product_name,
-                  brand: product.brand,
-                  price: Number(product.price),
-                  unit: product.unit,
-                  image_url: product.image_url,
-                  stock_quantity:
-                    product.stock_quantity == null
-                      ? null
-                      : Number(product.stock_quantity),
-                  reorder_level:
-                    product.reorder_level == null
-                      ? null
-                      : Number(product.reorder_level),
-                }}
-              />
-            ))}
+          <div className="hero-proof">
+            <span className="proof-icon">✓</span><span>Reliable materials</span>
+            <span className="proof-divider" /><span>Personal service</span>
+            <span className="proof-divider" /><span>Local expertise</span>
           </div>
-        )}
-
-        <Link
-          to="/products"
-          className="view-all-products"
-        >
-          View All Products
-        </Link>
-      </section>
-
-      {/* Shop Location Section */}
-      <section
-        className="shop-location-section"
-        style={{
-          padding: "40px 20px",
-          textAlign: "center",
-          backgroundColor: "#f8fafc",
-        }}
-      >
-        <h2>📍 Visit Zam Zam Traders</h2>
-
-        <p>
-          Quality building materials at the right price.
-          Visit us in Thuvarankurichy, Trichy Service Road,
-          Tamil Nadu.
-        </p>
-
-        {/* Google Maps */}
-        <div
-          style={{
-            width: "100%",
-            maxWidth: "900px",
-            margin: "24px auto",
-            borderRadius: "12px",
-            overflow: "hidden",
-            boxShadow: "0 4px 14px rgba(0, 0, 0, 0.12)",
-          }}
-        >
-          <iframe
-            title="Zam Zam Traders location map"
-            src="https://maps.google.com/maps?q=Thuvarankurichy%2C%20Tamil%20Nadu&z=13&output=embed"
-            width="100%"
-            height="350"
-            style={{
-              border: 0,
-              display: "block",
-            }}
-            loading="lazy"
-            allowFullScreen
-            referrerPolicy="no-referrer-when-downgrade"
-          />
         </div>
-
-        {/* Get Directions Button */}
-        <a
-          href={shopMapLink}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            display: "inline-block",
-            marginTop: "10px",
-            padding: "13px 24px",
-            backgroundColor: "#166534",
-            color: "#ffffff",
-            textDecoration: "none",
-            borderRadius: "8px",
-            fontWeight: "bold",
-          }}
-        >
-          🚗 Get Directions to Our Shop
-        </a>
+        <div className="hero-art home-hero-art-v10" aria-label="Zam Zam Traders premium building materials welcome">
+          <div className="hero-art-glow" /><div className="hero-art-grid" />
+          <div className="hero-art-caption">
+            <span>THE RIGHT FOUNDATION</span>
+            <strong>For every<br />great idea.</strong>
+            <small>BUILD • IMPROVE • CREATE</small>
+          </div>
+          <div className="hero-art-number">01 <span>/ QUALITY FIRST</span></div>
+          <div className="hero-art-stamp">ZZ<span>TRADERS</span></div>
+          <div className="hero-art-orbit orbit-one" /><div className="hero-art-orbit orbit-two" />
+        </div>
+        <div className="hero-bottom-note"><span>01</span><span>YOUR PROJECT STARTS HERE</span><span className="hero-note-line" /></div>
       </section>
+
+      <section className="trust-strip home-trust-v10" aria-label="Our service values">
+        <div><span className="trust-icon">✦</span><p><strong>Quality you can trust</strong><small>Materials selected with care</small></p></div>
+        <div><span className="trust-icon">▤</span><p><strong>Wide product range</strong><small>Everything for your project</small></p></div>
+        <div><span className="trust-icon">◎</span><p><strong>Local support</strong><small>Here when you need us</small></p></div>
+        <div><span className="trust-icon">↗</span><p><strong>Easy quotations</strong><small>Plan your purchase with ease</small></p></div>
+      </section>
+
+      <section className="home-intro-v10">
+        <span className="section-kicker">THE ZAM ZAM DIFFERENCE</span>
+        <h2>Everything you need to<br /><em>build it better.</em></h2>
+        <p>From everyday essentials to materials for your next big project, find dependable products and helpful service in one place.</p>
+        <div className="home-intro-rule"><span>ZZ</span></div>
+      </section>
+
+      <section className="categories-section content-section home-categories-v10">
+        <div className="section-heading">
+          <div><span className="section-kicker">BROWSE OUR RANGE</span><h2>Find what your project needs.</h2><p>Explore our product categories and discover the right materials.</p></div>
+          <Link to="/products" className="text-link">Browse all products <span>→</span></Link>
+        </div>
+        {loadingCategories ? <p className="state-message">Loading categories...</p>
+          : categoryError ? <p className="state-message error" role="alert">{categoryError}</p>
+          : categories.length === 0 ? <p className="state-message">Categories will appear here soon.</p>
+          : <div className="category-container">{categories.map((category) => <CategoryCard key={category.category_id} category={category} />)}</div>}
+      </section>
+
+      <section className="products-section content-section home-products-v10">
+        <div className="section-heading">
+          <div><span className="section-kicker">SHOP FAVOURITES</span><h2>Popular picks for your project.</h2><p>A selection from our current product catalogue.</p></div>
+          <Link to="/products" className="text-link">View all products <span>→</span></Link>
+        </div>
+        {loadingProducts ? <p className="state-message">Loading products...</p>
+          : productError ? <p className="state-message error" role="alert">{productError}</p>
+          : featuredProducts.length === 0 ? <p className="state-message">Products will appear here soon.</p>
+          : <div className="product-container">{featuredProducts.map((product) => <ProductCard key={product.product_id} product={product} />)}</div>}
+        {!loadingProducts && !productError && products.length > 4 && <p className="home-stock-note">{availableProducts} products currently show available stock. Availability is confirmed when your order is processed.</p>}
+      </section>
+
+      <section className="home-quote-banner-v10">
+        <div className="quote-banner-mark">“</div>
+        <div><span className="section-kicker">PLANNING A BIGGER PROJECT?</span><h2>Tell us what you're building.</h2><p>Share the materials and quantities you need. Our team can help you plan with a quotation.</p></div>
+        <Link to="/quotation" className="quote-banner-button">Request a quotation <span>↗</span></Link>
+      </section>
+
+      <section className="visit-section home-visit-v10">
+        <div className="visit-copy"><span className="section-kicker">COME SAY HELLO</span><h2>Good materials.<br /><em>Good people.</em></h2><p>Visit Zam Zam Traders in Thuvarankurichy, Trichy Service Road, Tamil Nadu. We look forward to helping with your next project.</p><a href={shopMapLink} target="_blank" rel="noopener noreferrer" className="visit-button">Get directions <span>↗</span></a></div>
+        <div className="map-frame"><iframe title="Zam Zam Traders location map" src="https://maps.google.com/maps?q=Thuvarankurichy%2C%20Tamil%20Nadu&z=13&output=embed" width="100%" height="350" style={{ border: 0, display: "block" }} loading="lazy" allowFullScreen referrerPolicy="no-referrer-when-downgrade" /></div>
+      </section>
+
+      <footer className="store-footer home-footer-v10">
+        <Link to="/" className="footer-brand"><span className="brand-mark">ZZ</span><strong>Zam Zam Traders</strong></Link>
+        <span>Quality building materials. Service you can rely on.</span>
+        <div className="home-footer-links"><Link to="/products">Products</Link><Link to="/quotation">Quotations</Link><Link to="/cart">Cart</Link></div>
+      </footer>
     </main>
   );
 }

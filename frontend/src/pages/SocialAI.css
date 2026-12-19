@@ -1,0 +1,118 @@
+/* ZAM ZAM SOCIAL AI */
+
+.social-ai {
+  max-width: 1200px;
+  margin: 40px auto;
+  padding: 25px;
+  color: #222;
+}
+
+.social-ai-header {
+  background: linear-gradient(135deg, #17130d, #302515);
+  color: #fff;
+  padding: 40px;
+  border-radius: 18px;
+  border: 1px solid #c9a44c;
+  margin-bottom: 35px;
+}
+
+.social-ai-header h1 {
+  color: #e7c76e;
+  font-size: 34px;
+  margin-bottom: 12px;
+}
+
+.social-ai-header p {
+  color: #eee;
+  font-size: 16px;
+}
+
+.social-ai-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 25px;
+}
+
+.social-ai-card {
+  background: #fff;
+  border: 1px solid #e4d8b7;
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.05);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.social-ai-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.09);
+}
+
+.social-ai-card h2 {
+  color: #987321;
+  font-size: 21px;
+  margin-bottom: 15px;
+}
+
+.social-ai-card p {
+  color: #687386;
+  line-height: 1.6;
+  min-height: 48px;
+}
+
+.social-ai-card button {
+  background: linear-gradient(135deg, #e8ca75, #a77b20);
+  color: #17130d;
+  border: 1px solid #b18a35;
+  border-radius: 8px;
+  padding: 12px 22px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 15px;
+}
+
+.social-ai-card button:hover {
+  background: #17130d;
+  color: #e8ca75;
+}
+
+@media (max-width: 650px) {
+  .social-ai {
+    padding: 16px;
+    margin: 20px auto;
+  }
+
+  .social-ai-header {
+    padding: 25px;
+  }
+
+  .social-ai-header h1 {
+    font-size: 26px;
+  }
+
+  .social-ai-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .social-ai-card {
+    padding: 22px;
+  }
+}
+.social-ai-action-link {
+  display: inline-block;
+  background: linear-gradient(135deg, #e8ca75, #a77b20);
+  color: #17130d;
+  border: 1px solid #b18a35;
+  border-radius: 8px;
+  padding: 12px 22px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  margin-top: 15px;
+}
+
+.social-ai-action-link:hover {
+  background: #17130d;
+  color: #e8ca75;
+}

@@ -20,3 +20,11 @@ backend/certs/
 
 # Local database backup
 database/zamzam_traders_backup.sql
+database/*backup*.sql
+database/*dump*.sql
+*.pem
+*.key
+*.p12
+*.zip
+.vercel/
+coverage/

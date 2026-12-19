@@ -1,5 +1,7 @@
+import { useInitialLoad } from "../services/useInitialLoad";
+import { datedFilename, downloadCsv } from "../utils/reports";
 
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 const API_BASE_URL =
@@ -18,14 +20,19 @@ function AdminInventory() {
   const [statusFilter, setStatusFilter] = useState("all");
 
   // Load inventory records
-  async function loadInventory() {
+  const loadInventory = useCallback(async (signal) => {
     try {
-      setLoading(true);
-      setError("");
-
-      const response = await fetch(
-        `${API_BASE_URL}/api/inventory`
-      );
+      const token = sessionStorage.getItem("adminToken");
+      const response = token && await fetch(`${API_BASE_URL}/api/inventory`, {
+        signal,
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response || [401,403].includes(response.status)) {
+        sessionStorage.removeItem("adminToken");
+        sessionStorage.removeItem("adminUser");
+        navigate("/admin/login", { replace: true });
+        return;
+      }
 
       const data = await response.json();
 
@@ -41,19 +48,18 @@ function AdminInventory() {
 
       setInventory(data);
     } catch (err) {
+      if (signal?.aborted) return;
       console.error("Inventory error:", err);
 
       setError(
         err.message || "Unable to connect to the backend."
       );
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }
+  }, [navigate]);
 
-  useEffect(() => {
-    loadInventory();
-  }, []);
+  useInitialLoad(loadInventory);
 
   // Determine the stock status
   function getStockStatus(item) {
@@ -106,9 +112,9 @@ function AdminInventory() {
     setEditingItem({
       product_id: item.product_id,
       product_name: item.product_name,
-      quantity: String(Math.floor(Number(item.quantity))),
+      quantity: String(Number(item.quantity)),
       reorder_level: String(
-        Math.floor(Number(item.reorder_level))
+        Number(item.reorder_level)
       ),
     });
 
@@ -140,13 +146,13 @@ function AdminInventory() {
     if (
       editingItem.quantity.trim() === "" ||
       editingItem.reorder_level.trim() === "" ||
-      !Number.isSafeInteger(quantity) ||
+      !Number.isFinite(quantity) ||
       quantity < 0 ||
-      !Number.isSafeInteger(reorderLevel) ||
+      !Number.isFinite(reorderLevel) ||
       reorderLevel < 0
     ) {
       setError(
-        "Stock and reorder level must be non-negative whole numbers."
+        "Stock and reorder level must be non-negative numbers."
       );
       return;
     }
@@ -220,6 +226,27 @@ function AdminInventory() {
     }
   }
 
+  // Export the currently filtered inventory without exposing admin credentials.
+  function exportInventory() {
+    const columns = [
+      ["Product", "product_name"],
+      ["Brand", "brand"],
+      ["Category", "category_name"],
+      ["Unit", "unit"],
+      ["Quantity", "quantity"],
+      ["Reorder level", "reorder_level"],
+      ["Status", "stock_status"],
+    ];
+    const rows = filteredInventory.map((item) => ({
+      ...item,
+      stock_status: ({ good: "In Stock", low: "Low Stock", out: "Out of Stock", unknown: "Check Stock" })[getStockStatus(item)],
+    }));
+    downloadCsv([
+      columns.map(([label]) => label),
+      ...rows.map(row => columns.map(([, key]) => row[key])),
+    ], datedFilename("zamzam-inventory"));
+  }
+
   // Search and filter inventory
   const filteredInventory = inventory.filter((item) => {
     const search = searchTerm.trim().toLowerCase();
@@ -246,7 +273,7 @@ function AdminInventory() {
       {/* Page Header */}
       <div className="manage-products-header">
         <div>
-          <h1>Inventory Management</h1>
+          <h1>Inventory Management</h1><Link to="/admin/variant-inventory">Manage variant stock →</Link>
           <p>
             Monitor stock levels and manage inventory for your shop.
           </p>
@@ -257,6 +284,9 @@ function AdminInventory() {
             Dashboard
           </Link>
 
+          <button type="button" className="zz-admin-refresh" onClick={exportInventory} disabled={inventory.length === 0}>
+            ↓ Export CSV
+          </button>
           <Link
             to="/admin/manage-products"
             className="manage-add-button"
@@ -362,7 +392,7 @@ function AdminInventory() {
                 name="quantity"
                 type="number"
                 min="0"
-                step="1"
+                step="0.01"
                 value={editingItem.quantity}
                 onChange={handleChange}
                 required
@@ -379,7 +409,7 @@ function AdminInventory() {
                 name="reorder_level"
                 type="number"
                 min="0"
-                step="1"
+                step="0.01"
                 value={editingItem.reorder_level}
                 onChange={handleChange}
                 required
@@ -409,12 +439,12 @@ function AdminInventory() {
       {/* Inventory Table */}
       <section className="manage-products-card">
         <div className="manage-products-summary">
-          <h2>Current Inventory</h2>
+          <div><span className="zz-admin-kicker">STOCK REGISTER</span><h2>Current Inventory</h2><p className="zz-inventory-result-count">Showing {filteredInventory.length} of {inventory.length} products</p></div>
 
           <button
             type="button"
             className="manage-refresh-button"
-            onClick={loadInventory}
+            onClick={() => { setLoading(true); setError(""); loadInventory(); }}
             disabled={loading}
           >
             {loading ? "Refreshing..." : "Refresh"}
@@ -528,4 +558,3 @@ function AdminInventory() {
 }
 
 export default AdminInventory;
-

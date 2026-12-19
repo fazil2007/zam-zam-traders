@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useInitialLoad } from "../services/useInitialLoad";
+import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./AdminQuotations.css";
 
@@ -18,7 +19,7 @@ function AdminQuotations() {
   const [notes, setNotes] = useState({});
 
   // Load quotations
-  const loadQuotations = useCallback(async () => {
+  const loadQuotations = useCallback(async (signal) => {
     const token = sessionStorage.getItem("adminToken");
 
     if (!token) {
@@ -27,10 +28,8 @@ function AdminQuotations() {
     }
 
     try {
-      setLoading(true);
-      setError("");
-
       const response = await fetch(`${API_URL}/quotations`, {
+        signal,
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -67,16 +66,15 @@ function AdminQuotations() {
 
       setNotes(existingNotes);
     } catch (err) {
+      if (signal?.aborted) return;
       console.error("Quotation loading error:", err);
       setError(err.message || "Something went wrong.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [navigate]);
 
-  useEffect(() => {
-    loadQuotations();
-  }, [loadQuotations]);
+  useInitialLoad(loadQuotations);
 
   // Update quotation status
   const updateStatus = async (quotationId, status) => {
@@ -154,6 +152,13 @@ function AdminQuotations() {
     });
   };
 
+  // Quotation fields are customer input. Encode them for the print document.
+  function escapeText(value) {
+    const span = document.createElement("span");
+    span.textContent = String(value ?? "");
+    return span.innerHTML;
+  }
+
   // Print quotation
   const printQuotation = (quotation) => {
     const items = Array.isArray(quotation.items)
@@ -172,9 +177,9 @@ function AdminQuotations() {
         (item, index) => `
           <tr>
             <td>${index + 1}</td>
-            <td>${item.product_name || ""}</td>
-            <td>${item.brand || ""}</td>
-            <td>${item.quantity} ${item.unit || ""}</td>
+            <td>${escapeText(item.product_name || "")} ${escapeText(item.variant_value || "")}</td>
+            <td>${escapeText(item.brand || "")}</td>
+            <td>${escapeText(item.quantity)} ${escapeText(item.unit || "")}</td>
             <td>${formatCurrency(item.unit_price)}</td>
             <td>${formatCurrency(item.subtotal)}</td>
           </tr>
@@ -186,7 +191,7 @@ function AdminQuotations() {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>${quotation.quotation_number}</title>
+          <title>${escapeText(quotation.quotation_number)}</title>
           <style>
             body {
               font-family: Arial, sans-serif;
@@ -258,22 +263,22 @@ function AdminQuotations() {
 
           <div class="details">
             <strong>Quotation No:</strong>
-            ${quotation.quotation_number}<br>
+            ${escapeText(quotation.quotation_number)}<br>
 
             <strong>Date:</strong>
             ${formatDate(quotation.created_at)}<br>
 
             <strong>Customer:</strong>
-            ${quotation.customer_name}<br>
+            ${escapeText(quotation.customer_name)}<br>
 
             <strong>Phone:</strong>
-            ${quotation.customer_phone}<br>
+            ${escapeText(quotation.customer_phone)}<br>
 
             <strong>Address:</strong>
-            ${quotation.customer_address || "—"}<br>
+            ${escapeText(quotation.customer_address || "—")}<br>
 
             <strong>Status:</strong>
-            ${quotation.status}
+            ${escapeText(quotation.status)}
           </div>
 
           <table>
@@ -347,7 +352,7 @@ function AdminQuotations() {
 
         <button
           type="button"
-          onClick={loadQuotations}
+          onClick={() => { setLoading(true); setError(""); loadQuotations(); }}
           disabled={loading}
         >
           {loading ? "Loading..." : "Refresh"}
@@ -471,7 +476,7 @@ function AdminQuotations() {
                     <tbody>
                       {items.map((item, index) => (
                         <tr key={`${quotation.quotation_id}-${index}`}>
-                          <td>{item.product_name}</td>
+                          <td>{item.product_name} {item.variant_value}</td>
                           <td>{item.brand || "—"}</td>
                           <td>
                             {item.quantity} {item.unit}

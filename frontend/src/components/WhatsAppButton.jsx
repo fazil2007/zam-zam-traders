@@ -32,7 +32,7 @@ setIsOpen(false);
 };
 
 return (
-<div
+<div className="zz-whatsapp-widget"
 style={{
 position: "fixed",
 right: "20px",

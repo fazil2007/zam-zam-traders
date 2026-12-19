@@ -1,5 +1,5 @@
-
-import { useEffect, useState } from "react";
+import { useInitialLoad } from "../services/useInitialLoad";
+import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 const API_BASE_URL =
@@ -31,19 +31,16 @@ function AdminOrders() {
   const [detailsLoading, setDetailsLoading] = useState(false);
 
   // Handle expired authentication
-  function handleUnauthorized() {
+  const handleUnauthorized = useCallback(() => {
     sessionStorage.removeItem("adminToken");
     sessionStorage.removeItem("adminUser");
 
     navigate("/admin/login", { replace: true });
-  }
+  }, [navigate]);
 
   // Load all orders
-  async function loadOrders() {
+  const loadOrders = useCallback(async (signal) => {
     try {
-      setLoading(true);
-      setError("");
-
       const token = sessionStorage.getItem("adminToken");
 
       if (!token) {
@@ -52,6 +49,7 @@ function AdminOrders() {
       }
 
       const response = await fetch(API_URL, {
+        signal,
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -82,19 +80,18 @@ function AdminOrders() {
 
       setOrders(data);
     } catch (err) {
+      if (signal?.aborted) return;
       console.error("Load orders error:", err);
 
       setError(
         err.message || "Unable to connect to the backend."
       );
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }
+  }, [handleUnauthorized]);
 
-  useEffect(() => {
-    loadOrders();
-  }, []);
+  useInitialLoad(loadOrders);
 
   // Statistics
   const totalOrders = orders.length;
@@ -348,8 +345,7 @@ function AdminOrders() {
         <div>
           <h1>Manage Orders</h1>
           <p>
-            Monitor customer orders, track payments outside this
-            dashboard, and manage order status.
+            Review order details, update status and <Link to="/admin/payments">track payments</Link>.
           </p>
         </div>
 
@@ -421,7 +417,7 @@ function AdminOrders() {
           <button
             type="button"
             className="manage-refresh-button"
-            onClick={loadOrders}
+            onClick={() => { setLoading(true); setError(""); loadOrders(); }}
             disabled={loading}
           >
             {loading ? "Loading..." : "Refresh Orders"}
@@ -655,7 +651,7 @@ function AdminOrders() {
                       <tr
                         key={`${item.product_id}-${index}`}
                       >
-                        <td>{item.product_name}</td>
+                        <td>{item.product_name}{item.variant_value ? <small style={{ display: "block", color: "#718078" }}>{item.variant_name || "Variant"}: {item.variant_value}</small> : null}</td>
                         <td>{item.brand || "—"}</td>
                         <td>{item.quantity}</td>
                         <td>{item.unit || "—"}</td>
@@ -693,4 +689,3 @@ function AdminOrders() {
 }
 
 export default AdminOrders;
-

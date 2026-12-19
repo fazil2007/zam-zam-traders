@@ -10,7 +10,7 @@ const db = require("../db");
 // POST /api/auth/login
 // ========================================
 router.post("/login", (req, res) => {
-  const { username, password } = req.body;
+  const { username, password } = req.body || {};
 
   // Validate the input.
   if (
@@ -62,8 +62,8 @@ router.post("/login", (req, res) => {
         });
       }
 
-      if (!process.env.JWT_SECRET) {
-        console.error("JWT_SECRET is missing from the environment.");
+      if (!require("../authConfig").secret) {
+        console.error("JWT_SECRET is missing or shorter than 32 characters.");
 
         return res.status(500).json({
           message: "Authentication is not configured correctly.",
@@ -77,7 +77,7 @@ router.post("/login", (req, res) => {
           username: admin.username,
           role: "admin",
         },
-        process.env.JWT_SECRET,
+        require("../authConfig").secret,
         {
           expiresIn: "2h",
         }

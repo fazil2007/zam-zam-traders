@@ -15,6 +15,7 @@ function AdminProducts() {
     product_name: "",
     description: "",
     brand: "",
+    collection_name: "",
     category_id: "",
     price: "",
     unit: "Piece",
@@ -122,6 +123,7 @@ function AdminProducts() {
         product_name: "",
         description: "",
         brand: "",
+        collection_name: "",
         category_id: "",
         price: "",
         unit: "Piece",
@@ -220,6 +222,23 @@ function AdminProducts() {
                 placeholder="e.g. UltraTech, Ramco, Tata"
                 maxLength={100}
               />
+            </div>
+
+            <div className="admin-form-group">
+              <label htmlFor="collection_name">Collection / Subcategory</label>
+              <input
+                id="collection_name"
+                name="collection_name"
+                list="collection-suggestions"
+                value={formData.collection_name}
+                onChange={handleChange}
+                placeholder="e.g. Floor Tiles, Exterior Paint, Wooden Doors"
+                maxLength={100}
+              />
+              <datalist id="collection-suggestions">
+                {['OPC Cement', 'PPC Cement', 'TMT Bars', 'Floor Tiles', 'Wall Tiles', 'Bathroom Tiles', 'Kitchen Tiles', 'Wooden Doors', 'Flush Doors', 'PVC Doors', 'Interior Paint', 'Exterior Paint', 'Pipes & Fittings', 'Electrical Wires', 'Switches & Sockets', 'Locks & Hinges'].map((item) => <option key={item} value={item} />)}
+              </datalist>
+              <small>Enter an existing collection or type a new one. It will appear as a filter in the customer catalogue.</small>
             </div>
 
             <div className="admin-form-group">
@@ -336,4 +355,3 @@ function AdminProducts() {
 }
 
 export default AdminProducts;
-

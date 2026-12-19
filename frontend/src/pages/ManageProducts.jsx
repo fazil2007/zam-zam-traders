@@ -1,5 +1,5 @@
-
-import { useEffect, useState } from "react";
+import { useInitialLoad } from "../services/useInitialLoad";
+import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getProducts } from "../services/productService";
 import { getCategories } from "../services/categoryService";
@@ -19,29 +19,25 @@ function ManageProducts() {
   const [saving, setSaving] = useState(false);
 
   // Load products and categories
-  async function loadProducts() {
+  const loadProducts = useCallback(async (signal) => {
     try {
-      setLoading(true);
-      setError("");
-
       const [productData, categoryData] = await Promise.all([
-        getProducts(),
-        getCategories(),
+        getProducts(signal),
+        getCategories(signal),
       ]);
 
       setProducts(productData);
       setCategories(categoryData);
     } catch (err) {
+      if (signal?.aborted) return;
       console.error("Failed to load data:", err);
       setError("Unable to load products. Check your backend.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }
-
-  useEffect(() => {
-    loadProducts();
   }, []);
+
+  useInitialLoad(loadProducts);
 
   // Start editing a product
   function startEditing(product) {
@@ -54,6 +50,7 @@ function ManageProducts() {
       product_name: product.product_name || "",
       description: product.description || "",
       brand: product.brand || "",
+      collection_name: product.collection_name || "",
       category_id: category ? String(category.category_id) : "",
       price: String(product.price ?? ""),
       unit: product.unit || "Piece",
@@ -122,6 +119,7 @@ function ManageProducts() {
             product_name: editingProduct.product_name.trim(),
             description: editingProduct.description,
             brand: editingProduct.brand,
+            collection_name: editingProduct.collection_name,
             category_id: categoryId,
             price,
             unit: editingProduct.unit,
@@ -261,6 +259,14 @@ function ManageProducts() {
                 onChange={handleChange}
                 maxLength={100}
               />
+            </div>
+
+            <div className="admin-form-group">
+              <label htmlFor="edit-collection">Collection / Subcategory</label>
+              <input id="edit-collection" name="collection_name" list="edit-collection-suggestions" value={editingProduct.collection_name} onChange={handleChange} maxLength={100} placeholder="e.g. Floor Tiles / Exterior Paint" />
+              <datalist id="edit-collection-suggestions">
+                {['OPC Cement', 'PPC Cement', 'TMT Bars', 'Floor Tiles', 'Wall Tiles', 'Bathroom Tiles', 'Kitchen Tiles', 'Wooden Doors', 'Flush Doors', 'PVC Doors', 'Interior Paint', 'Exterior Paint', 'Pipes & Fittings', 'Electrical Wires', 'Switches & Sockets', 'Locks & Hinges'].map((item) => <option key={item} value={item} />)}
+              </datalist>
             </div>
 
             <div className="admin-form-group">
@@ -440,7 +446,7 @@ function ManageProducts() {
           <button
             type="button"
             className="manage-refresh-button"
-            onClick={loadProducts}
+            onClick={() => { setLoading(true); setError(""); loadProducts(); }}
           >
             Refresh Products
           </button>
@@ -451,4 +457,3 @@ function ManageProducts() {
 }
 
 export default ManageProducts;
-
